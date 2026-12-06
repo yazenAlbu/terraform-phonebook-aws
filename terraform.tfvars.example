@@ -1,0 +1,13 @@
+aws_region       = "us-east-1"
+project_name    = "yazen-terraform-phonebook"
+instance_type   = "t3.micro"
+desired_capacity = 2
+min_size         = 1
+max_size         = 3
+
+db_name           = "phonebook_db"
+db_username       = "phonebookadmin"
+db_instance_class = "db.t3.micro"
+
+# ARN only. Supply secret values directly to Secrets Manager outside Terraform.
+app_secret_arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:phonebook-app-EXAMPLE"

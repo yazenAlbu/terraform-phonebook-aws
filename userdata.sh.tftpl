@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+
+dnf update -y
+dnf install -y git python3 python3-pip
+
+rm -rf /opt/terraform-phonebook-aws
+repo_url=$(printf %s '${repo_url_b64}' | base64 -d)
+git clone -- "$repo_url" /opt/terraform-phonebook-aws
+
+python3 -m venv /opt/phonebook-venv
+/opt/phonebook-venv/bin/pip install --upgrade pip
+/opt/phonebook-venv/bin/pip install -r /opt/terraform-phonebook-aws/requirements.txt
+
+# This file contains connection coordinates and secret identifiers only.
+printf %s '${config_b64}' | base64 -d > /etc/phonebook-runtime.json
+
+chown -R ec2-user:ec2-user /opt/terraform-phonebook-aws
+
+cat > /etc/systemd/system/phonebook.service <<EOF
+[Unit]
+Description=Yazen Terraform Phonebook
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ec2-user
+WorkingDirectory=/opt/terraform-phonebook-aws
+Environment=PHONEBOOK_RUNTIME_CONFIG=/etc/phonebook-runtime.json
+ExecStartPre=/opt/phonebook-venv/bin/python /opt/terraform-phonebook-aws/init_db.py
+ExecStart=/opt/phonebook-venv/bin/gunicorn --workers 2 --bind 0.0.0.0:${app_port} app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now phonebook.service
